@@ -160,7 +160,7 @@ export function SweepPanel(props: {
             <div className="small muted">Hard limit, counted by Leadly before every call. Sweeps pause at the limit; the count resets on {quota.resetsOn}.</div>
           </div>
           {error && <div className="err" role="alert">{error}</div>}
-          <button className="btn primary" type="submit" disabled={busy || quota.remaining < 3} style={{ height: 48, justifyContent: 'center' }}>
+          <button className="btn primary dark" type="submit" disabled={busy || quota.remaining < 3} style={{ height: 48, justifyContent: 'center' }}>
             {quota.remaining < 3 ? 'Monthly limit reached' : 'Start sweep'}
           </button>
         </form>
@@ -185,7 +185,7 @@ export function SweepPanel(props: {
                   <button className="btn" type="button" onClick={() => (stopRef.current = true)}>Stop after this square</button>
                 )}
                 {!busy && ['paused_quota', 'error', 'running'].includes(current.status) && (
-                  <button className="btn primary" type="button" onClick={() => resume(current.id)} disabled={current.status === 'paused_quota' && quota.remaining < 3}>
+                  <button className="btn primary dark" type="button" onClick={() => resume(current.id)} disabled={current.status === 'paused_quota' && quota.remaining < 3}>
                     Resume
                   </button>
                 )}

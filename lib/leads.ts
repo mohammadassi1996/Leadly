@@ -38,7 +38,7 @@ export async function getCategories(): Promise<Category[]> {
   return db()<Category[]>`select type, label, tier, sort from categories order by sort`;
 }
 
-export type LeadFilters = { q?: string; city?: string; category?: string; status?: string; phone?: boolean; page?: number };
+export type LeadFilters = { q?: string; city?: string; category?: string; status?: string; phone?: boolean; website?: boolean; page?: number };
 export const PAGE_SIZE = 50;
 
 export async function listLeads(f: LeadFilters) {
@@ -52,6 +52,7 @@ export async function listLeads(f: LeadFilters) {
   if (f.category) conds.push(sql`l.category = ${f.category}`);
   if (f.status && (LEAD_STATUSES as readonly string[]).includes(f.status)) conds.push(sql`l.status = ${f.status}`);
   if (f.phone) conds.push(sql`(l.phone is not null or l.confirmed_phone is not null)`);
+  if (f.website) conds.push(sql`l.website is not null`);
   const where = conds.reduce((a, b) => sql`${a} and ${b}`);
   const page = Math.max(1, f.page ?? 1);
   const rows = await sql<(Lead & { total: number })[]>`

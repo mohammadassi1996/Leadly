@@ -1,4 +1,5 @@
 'use client';
+import { StatusIcon } from '@/components/icons';
 import { useActionState, useTransition } from 'react';
 import { LEAD_STATUSES } from '@/lib/constants';
 import type { Lead } from '@/lib/leads';
@@ -12,12 +13,12 @@ export function StatusPicker({ id, status }: { id: number; status: string }) {
         <button
           key={s}
           type="button"
-          className={`status-btn${s === status ? ' on' : ''}`}
+          className={`status-btn ${s}${s === status ? ' on' : ''}`}
           aria-pressed={s === status}
           disabled={pending}
           onClick={() => start(() => setStatus(id, s))}
         >
-          {s}
+          <StatusIcon status={s} />{s}
         </button>
       ))}
     </div>
@@ -54,7 +55,7 @@ export function RepFields({ lead }: { lead: Lead }) {
         <textarea className="field" name="notes" rows={5} defaultValue={lead.notes ?? ''} placeholder="What did they say? Current delivery setup, volume, objections..." />
       </label>
       <div className="row">
-        <button className="btn primary" type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save'}</button>
+        <button className="btn primary dark" type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save'}</button>
         {state.ok && !pending && <span className="saved" role="status">Saved</span>}
         {state.error && <span className="err" role="alert">{state.error}</span>}
       </div>

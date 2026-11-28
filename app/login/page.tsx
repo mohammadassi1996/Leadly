@@ -23,17 +23,23 @@ export default function LoginPage() {
 
   return (
     <div className="login-wrap">
-      <form className="card pad login" onSubmit={onSubmit}>
-        <h1>Leadly</h1>
-        <p className="sub" style={{ marginTop: -8 }}>Sign in to see your leads.</p>
+      <form className="login" onSubmit={onSubmit}>
+        <div className="login-brand">
+          <span className="login-mark" aria-hidden="true">L</span>
+          <span className="login-word">Leadly</span>
+        </div>
+        <div>
+          <h1>Welcome back</h1>
+          <p className="sub">Sign in to see your leads.</p>
+        </div>
         <label className="stack">Email
-          <input className="field" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input className="field" type="email" autoComplete="email" placeholder="you@company.com" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
         <label className="stack">Password
-          <input className="field" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <input className="field" type="password" autoComplete="current-password" placeholder="••••••••" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         {error && <div className="err" role="alert">{error}</div>}
-        <button className="btn primary" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        <button className="btn primary dark login-btn" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
     </div>
   );

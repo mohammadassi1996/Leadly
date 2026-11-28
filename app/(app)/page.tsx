@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { CITIES, LEAD_STATUSES } from '@/lib/constants';
-import { PAGE_SIZE, getCategories, leadTotals, listLeads, shortArea, telUrl, whatsappUrl } from '@/lib/leads';
-import { ChatIcon, PhoneIcon } from '@/components/icons';
+import { PAGE_SIZE, getCategories, leadTotals, listLeads, shortArea } from '@/lib/leads';
+import { StatusSelect } from '@/components/StatusSelect';
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
@@ -14,6 +14,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: SP }) 
     category: one(sp.category),
     status: one(sp.status),
     phone: one(sp.phone) === '1',
+    website: one(sp.website) === '1',
     page: Number(one(sp.page)) || 1,
   };
   const [{ rows, total, page }, totals, categories] = await Promise.all([listLeads(filters), leadTotals(), getCategories()]);
@@ -35,7 +36,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: SP }) 
         </div>
         <div className="row">
           <button type="button" className="btn" aria-disabled="true" title="Coming soon" disabled>Export to Excel</button>
-          <Link href="/find" className="btn primary">+ New sweep</Link>
+          <Link href="/find" className="btn primary dark">+ New sweep</Link>
         </div>
       </header>
 
@@ -47,7 +48,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: SP }) 
       </section>
 
       <form className="filters" aria-label="Filters" method="get">
-        <input className="field grow" type="search" name="q" defaultValue={filters.q} placeholder="Search name, phone, street or contact" aria-label="Search leads" />
+        <input className="field grow" style={{ flex: "0.5 1 0", minWidth: 200 }} type="search" name="q" defaultValue={filters.q} placeholder="Search name, phone, street or contact" aria-label="Search leads" />
         <select className="field" name="city" defaultValue={filters.city ?? ''} aria-label="City">
           <option value="">All cities</option>
           {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -61,8 +62,9 @@ export default async function LeadsPage({ searchParams }: { searchParams: SP }) 
           {LEAD_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
         <label className="check"><input type="checkbox" name="phone" value="1" defaultChecked={filters.phone} />Has phone</label>
-        <button className="btn" type="submit">Apply</button>
-        {(filters.q || filters.city || filters.category || filters.status || filters.phone) && <Link href="/" className="small">Clear</Link>}
+        <label className="check"><input type="checkbox" name="website" value="1" defaultChecked={filters.website} />Has website</label>
+        <button className="btn primary dark" type="submit">Apply</button>
+        {(filters.q || filters.city || filters.category || filters.status || filters.phone || filters.website) && <Link href="/" className="small">Clear</Link>}
       </form>
 
       <div className="card">
@@ -70,30 +72,22 @@ export default async function LeadsPage({ searchParams }: { searchParams: SP }) 
           <table className="data">
             <thead>
               <tr>
-                <th>Business</th><th>Category</th><th>City</th><th>Area</th><th>Phone</th><th>Rating</th><th>Status</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
+                <th style={{ width: 200, minWidth: 200 }}>Business</th><th style={{ width: 175 }}>Category</th><th style={{ width: 125 }}>City</th><th style={{ width: 250 }}>Website</th><th style={{ width: 125 }}>Phone</th><th style={{ width: 125 }}>Rating</th><th>Status</th><th>Area</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((l) => {
                 const phone = l.confirmed_phone || l.phone;
-                const tel = telUrl(phone);
-                const wa = whatsappUrl(l.confirmed_phone || l.phone_intl || l.phone);
                 return (
                   <tr key={l.id}>
                     <td className="name"><Link href={`/leads/${l.id}`}>{l.name || 'Unnamed'}</Link></td>
-                    <td>{l.category_label}</td>
+                    <td title={l.category_label ?? undefined} style={{ maxWidth: 175, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.category_label}</td>
                     <td>{l.city}</td>
-                    <td>{shortArea(l.address)}</td>
-                    <td className="num">{phone || <span className="muted">–</span>}</td>
+                    <td style={{ maxWidth: 250, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.website ? <a href={l.website} target="_blank" rel="noreferrer" title={l.website}>{l.website.replace(/^https?:\/\/(www\.)?/, '').split(/[/?#]/)[0]}</a> : <span className="muted">–</span>}</td>
+                    <td className="num" style={{ maxWidth: 125, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={phone || undefined}>{phone || <span className="muted">–</span>}</td>
                     <td>{l.rating ? `${l.rating}${l.reviews ? ` (${l.reviews})` : ''}` : <span className="muted">–</span>}</td>
-                    <td><span className={`pill ${l.status}`}>{l.status}</span></td>
-                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                      <span className="row" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
-                        {tel ? <a className="btn icon" href={tel} aria-label={`Call ${l.name}`}><PhoneIcon /></a> : null}
-                        {wa ? <a className="btn icon" href={wa} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${l.name}`}><ChatIcon /></a> : null}
-                      </span>
-                    </td>
+                    <td><StatusSelect id={l.id} status={l.status} name={l.name} /></td>
+                    <td>{shortArea(l.address) || <span className="muted">–</span>}</td>
                   </tr>
                 );
               })}

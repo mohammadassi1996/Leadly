@@ -27,7 +27,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           <p className="sub">{[lead.category_label, shortArea(lead.address), lead.city].filter(Boolean).join(' · ')}</p>
         </div>
         <div className="row">
-          {tel && <a className="btn primary" href={tel}><PhoneIcon />Call {phone}</a>}
+          {tel && <a className="btn primary dark" href={tel}><PhoneIcon />Call {phone}</a>}
           {wa && <a className="btn" href={wa} target="_blank" rel="noreferrer"><ChatIcon />WhatsApp</a>}
         </div>
       </header>
