@@ -1,0 +1,120 @@
+import Link from 'next/link';
+import { CITIES, LEAD_STATUSES } from '@/lib/constants';
+import { PAGE_SIZE, getCategories, leadTotals, listLeads, shortArea, telUrl, whatsappUrl } from '@/lib/leads';
+import { ChatIcon, PhoneIcon } from '@/components/icons';
+
+type SP = Promise<Record<string, string | string[] | undefined>>;
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
+
+export default async function LeadsPage({ searchParams }: { searchParams: SP }) {
+  const sp = await searchParams;
+  const filters = {
+    q: one(sp.q)?.trim(),
+    city: one(sp.city),
+    category: one(sp.category),
+    status: one(sp.status),
+    phone: one(sp.phone) === '1',
+    page: Number(one(sp.page)) || 1,
+  };
+  const [{ rows, total, page }, totals, categories] = await Promise.all([listLeads(filters), leadTotals(), getCategories()]);
+  const pct = (n: number) => (totals.total ? `${Math.round((n / totals.total) * 100)}%` : '–');
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const qs = (p: number) => {
+    const u = new URLSearchParams();
+    for (const [k, v] of Object.entries(filters)) if (v && k !== 'page') u.set(k, v === true ? '1' : String(v));
+    u.set('page', String(p));
+    return `/?${u}`;
+  };
+
+  return (
+    <>
+      <header className="page-head">
+        <div>
+          <h1>Leads</h1>
+          <p className="sub">Every business found by your sweeps, in one list. Call, WhatsApp, or mark progress.</p>
+        </div>
+        <div className="row">
+          <button type="button" className="btn" aria-disabled="true" title="Coming soon" disabled>Export to Excel</button>
+          <Link href="/find" className="btn primary">+ New sweep</Link>
+        </div>
+      </header>
+
+      <section className="stats" aria-label="Totals">
+        <div className="card stat"><div className="k">Leads found</div><div className="v">{totals.total.toLocaleString()}</div><div className="n">from all sweeps</div></div>
+        <div className="card stat"><div className="k">With a phone number</div><div className="v">{totals.phone.toLocaleString()}</div><div className="n">{pct(totals.phone)} callable</div></div>
+        <div className="card stat"><div className="k">With a website</div><div className="v">{totals.website.toLocaleString()}</div><div className="n">{pct(totals.website)}</div></div>
+        <div className="card stat"><div className="k">Contacted</div><div className="v">{totals.contacted.toLocaleString()}</div><div className="n">{totals.accepted} accepted</div></div>
+      </section>
+
+      <form className="filters" aria-label="Filters" method="get">
+        <input className="field grow" type="search" name="q" defaultValue={filters.q} placeholder="Search name, phone, street or contact" aria-label="Search leads" />
+        <select className="field" name="city" defaultValue={filters.city ?? ''} aria-label="City">
+          <option value="">All cities</option>
+          {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+        <select className="field" name="category" defaultValue={filters.category ?? ''} aria-label="Category">
+          <option value="">All categories</option>
+          {categories.map((c) => <option key={c.type} value={c.type}>{c.label}</option>)}
+        </select>
+        <select className="field" name="status" defaultValue={filters.status ?? ''} aria-label="Status">
+          <option value="">All statuses</option>
+          {LEAD_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+        <label className="check"><input type="checkbox" name="phone" value="1" defaultChecked={filters.phone} />Has phone</label>
+        <button className="btn" type="submit">Apply</button>
+        {(filters.q || filters.city || filters.category || filters.status || filters.phone) && <Link href="/" className="small">Clear</Link>}
+      </form>
+
+      <div className="card">
+        <div className="table-wrap">
+          <table className="data">
+            <thead>
+              <tr>
+                <th>Business</th><th>Category</th><th>City</th><th>Area</th><th>Phone</th><th>Rating</th><th>Status</th>
+                <th style={{ textAlign: 'right' }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((l) => {
+                const phone = l.confirmed_phone || l.phone;
+                const tel = telUrl(phone);
+                const wa = whatsappUrl(l.confirmed_phone || l.phone_intl || l.phone);
+                return (
+                  <tr key={l.id}>
+                    <td className="name"><Link href={`/leads/${l.id}`}>{l.name || 'Unnamed'}</Link></td>
+                    <td>{l.category_label}</td>
+                    <td>{l.city}</td>
+                    <td>{shortArea(l.address)}</td>
+                    <td className="num">{phone || <span className="muted">–</span>}</td>
+                    <td>{l.rating ? `${l.rating}${l.reviews ? ` (${l.reviews})` : ''}` : <span className="muted">–</span>}</td>
+                    <td><span className={`pill ${l.status}`}>{l.status}</span></td>
+                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <span className="row" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
+                        {tel ? <a className="btn icon" href={tel} aria-label={`Call ${l.name}`}><PhoneIcon /></a> : null}
+                        {wa ? <a className="btn icon" href={wa} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${l.name}`}><ChatIcon /></a> : null}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {rows.length === 0 && (
+            <div className="empty">
+              {totals.total === 0 ? <>No leads yet. <Link href="/find">Start a sweep</Link> to find some.</> : 'No leads match these filters.'}
+            </div>
+          )}
+        </div>
+        {total > PAGE_SIZE && (
+          <div className="pager">
+            <span className="muted small">{total.toLocaleString()} leads · page {page} of {pages}</span>
+            <span className="row">
+              {page > 1 && <Link className="btn small" href={qs(page - 1)}>Previous</Link>}
+              {page < pages && <Link className="btn small" href={qs(page + 1)}>Next</Link>}
+            </span>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
