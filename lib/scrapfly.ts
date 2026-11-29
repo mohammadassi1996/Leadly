@@ -12,12 +12,13 @@ export function hasScrapflyKey() {
 }
 
 /**
- * Fetch one page through Scrapfly with anti-bot protection on.
- * costBudget makes Scrapfly refuse (and not bill) anything that would cost more.
+ * Fetch one page through Scrapfly. Plain mode (no anti-bot, datacenter proxy) costs 1 credit and is
+ * enough for DuckDuckGo. costBudget makes Scrapfly refuse (and not bill) anything that would cost more.
  */
 export async function scrape(opts: {
   url: string;
   costBudget: number;
+  asp?: boolean;
   country?: string;
   proxyPool?: 'public_datacenter_pool' | 'public_residential_pool';
   headers?: Record<string, string>;
@@ -25,7 +26,8 @@ export async function scrape(opts: {
 }): Promise<ScrapeResult> {
   const key = process.env.SCRAPFLY_API_KEY;
   if (!key) return { ok: false, status: 0, targetStatus: null, cost: null, error: 'SCRAPFLY_API_KEY is not set' };
-  const params = new URLSearchParams({ key, url: opts.url, asp: 'true', cost_budget: String(opts.costBudget) });
+  const params = new URLSearchParams({ key, url: opts.url, cost_budget: String(opts.costBudget) });
+  if (opts.asp) params.set('asp', 'true');
   if (opts.country) params.set('country', opts.country);
   if (opts.proxyPool) params.set('proxy_pool', opts.proxyPool);
   for (const [k, v] of Object.entries(opts.headers ?? {})) params.set(`headers[${k}]`, v);

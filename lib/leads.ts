@@ -3,7 +3,7 @@ import { LEAD_STATUSES, type LeadStatus } from './constants';
 
 export type Lead = {
   id: number;
-  place_id: string;
+  place_id: string | null;
   name: string | null;
   primary_type: string | null;
   types: string[];
@@ -30,7 +30,29 @@ export type Lead = {
   bulky_items: boolean | null;
   est_orders_per_day: number | null;
   updated_at: string;
+  ig_username: string | null;
+  ig_name: string | null;
+  ig_followers: number | null;
+  ig_following: number | null;
+  ig_posts: number | null;
+  ig_bio: string | null;
+  ig_phones: string[];
+  ig_seen_at: string | null;
+  possible_duplicate_of: number | null;
 };
+
+/** Where a lead came from: Google Maps, Instagram, or both (merged on phone or link). */
+export function leadSource(l: Pick<Lead, 'place_id' | 'ig_username'>): 'Google' | 'Instagram' | 'Both' {
+  if (l.place_id && l.ig_username) return 'Both';
+  return l.ig_username ? 'Instagram' : 'Google';
+}
+
+export function compactCount(n: number | null | undefined): string {
+  if (n == null) return '';
+  if (n >= 1e6) return `${+(n / 1e6).toFixed(1)}M`;
+  if (n >= 1e4) return `${Math.round(n / 1e3)}K`;
+  return n.toLocaleString('en-US');
+}
 
 export type Category = { type: string; label: string; tier: 'top' | 'maybe'; sort: number };
 
@@ -38,7 +60,10 @@ export async function getCategories(): Promise<Category[]> {
   return db()<Category[]>`select type, label, tier, sort from categories order by sort`;
 }
 
-export type LeadFilters = { q?: string; city?: string; category?: string; status?: string; phone?: boolean; website?: boolean; page?: number };
+export type LeadFilters = {
+  q?: string; city?: string; category?: string; status?: string; phone?: boolean; website?: boolean;
+  source?: string; minFollowers?: number; page?: number;
+};
 export const PAGE_SIZE = 50;
 
 export async function listLeads(f: LeadFilters) {
@@ -46,13 +71,16 @@ export async function listLeads(f: LeadFilters) {
   const conds = [sql`true`];
   if (f.q) {
     const like = `%${f.q.replace(/[%_\\]/g, (m) => '\\' + m)}%`;
-    conds.push(sql`(l.name ilike ${like} or l.phone ilike ${like} or l.confirmed_phone ilike ${like} or l.address ilike ${like} or l.contact_person ilike ${like})`);
+    conds.push(sql`(l.name ilike ${like} or l.phone ilike ${like} or l.confirmed_phone ilike ${like} or l.address ilike ${like} or l.contact_person ilike ${like} or l.ig_username ilike ${like})`);
   }
   if (f.city) conds.push(sql`l.city = ${f.city}`);
   if (f.category) conds.push(sql`l.category = ${f.category}`);
   if (f.status && (LEAD_STATUSES as readonly string[]).includes(f.status)) conds.push(sql`l.status = ${f.status}`);
   if (f.phone) conds.push(sql`(l.phone is not null or l.confirmed_phone is not null)`);
   if (f.website) conds.push(sql`l.website is not null`);
+  if (f.source === 'google') conds.push(sql`l.place_id is not null`);
+  if (f.source === 'instagram') conds.push(sql`l.ig_username is not null`);
+  if (f.minFollowers && f.minFollowers > 0) conds.push(sql`l.ig_followers >= ${f.minFollowers}`);
   const where = conds.reduce((a, b) => sql`${a} and ${b}`);
   const page = Math.max(1, f.page ?? 1);
   const rows = await sql<(Lead & { total: number })[]>`
